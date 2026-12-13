@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMR - Sistema de Monitoramento de Reservatórios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mist: #e6eff1;
+    --panel: #f7fbfb;
+    --ink: #12303b;
+    --ink-soft: #4d6a74;
+    --line: #c5d6db;
+    --water: #2593bd;
+    --water-deep: #0f6384;
+    --ok: #1c8a72;
+    --mid: #2593bd;
+    --low: #c98412;
+    --crit: #cf4a38;
+    --display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --mist: #0f2630;
+      --panel: #16333f;
+      --ink: #e3f1f4;
+      --ink-soft: #94b3bc;
+      --line: #28505f;
+      --water: #3fb0da;
+      --water-deep: #1b7fa5;
+      --ok: #44c2a5;
+      --low: #e3a63c;
+      --crit: #ef7765;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--mist);
+    color: var(--ink);
+    font-family: var(--body);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; }
+  h1 { font-family: var(--display); font-weight: 700; margin: 0; line-height: 1.05; letter-spacing: -0.02em; }
+  h1 .sigla { display: block; font-size: clamp(2.6rem, 7vw, 4rem); color: var(--water-deep); }
+  h1 .nome { display: block; font-size: clamp(1.05rem, 2.4vw, 1.35rem); font-weight: 500; color: var(--ink-soft); letter-spacing: 0; margin-top: 6px; }
+  @media (prefers-color-scheme: dark) { h1 .sigla { color: var(--water); } }
+
+  .conn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: .9rem; font-weight: 500; }
+  .conn i { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-soft); }
+  .conn.on i { background: var(--ok); }
+  .conn.err i { background: var(--crit); }
+  .conn.demo i { background: var(--low); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 24px; display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; }
+  @media (max-width: 460px) { .card { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+  .tank-box { position: relative; padding-left: 34px; }
+  .tank { position: relative; width: 150px; height: 230px; border: 3px solid var(--ink); border-top-width: 6px; border-radius: 10px 10px 18px 18px; overflow: hidden; background: color-mix(in srgb, var(--mist) 70%, transparent); }
+  .tank.cisterna { width: 190px; height: 190px; }
+  .water { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: linear-gradient(180deg, var(--water), var(--water-deep)); transition: height 1.4s cubic-bezier(.3,.7,.2,1); }
+  .wave { position: absolute; left: 0; top: -12px; width: 200%; height: 14px; animation: drift 5s linear infinite; }
+  .wave path { fill: var(--water); }
+  @keyframes drift { to { transform: translateX(-50%); } }
+  .ticks { position: absolute; left: 0; top: 6px; bottom: 0; width: 30px; }
+  .ticks span { position: absolute; right: 6px; font-size: .72rem; color: var(--ink-soft); transform: translateY(50%); }
+  .ticks span::after { content: ""; position: absolute; left: calc(100% + 1px); top: 50%; width: 4px; height: 1px; background: var(--ink-soft); }
+
+  .info h2 { font-family: var(--display); font-size: 1.25rem; margin: 0 0 4px; font-weight: 700; }
+  .pct { font-family: var(--display); font-weight: 700; font-size: clamp(3.4rem, 9vw, 4.6rem); line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .pct small { font-size: .45em; font-weight: 500; color: var(--ink-soft); margin-left: 2px; }
+  .status { display: inline-block; margin: 10px 0 14px; padding: 4px 12px; border-radius: 999px; font-size: .85rem; font-weight: 600; color: #fff; background: var(--ink-soft); }
+  .status.ok { background: var(--ok); } .status.mid { background: var(--mid); } .status.low { background: var(--low); } .status.crit { background: var(--crit); }
+  .meta { margin: 0; font-size: .9rem; color: var(--ink-soft); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .spark { width: 100%; max-width: 220px; height: 44px; margin-top: 12px; }
+  .spark polyline { fill: none; stroke: var(--water); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+  .banner { margin-top: 22px; padding: 12px 16px; border: 1px dashed var(--line); border-radius: 12px; font-size: .88rem; color: var(--ink-soft); }
+  footer { margin-top: 28px; font-size: .82rem; color: var(--ink-soft); }
+
+  @media (prefers-reduced-motion: reduce) { .wave { animation: none; } .water { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>
+      <span class="sigla">SMR</span>
+      <span class="nome">Sistema de Monitoramento de Reservatórios</span>
+    </h1>
+    <div class="conn" id="conn" role="status"><i></i><span id="connTxt">Conectando…</span></div>
+  </header>
+
+  <main class="grid">
+    <section class="card" id="card-caixa" aria-labelledby="t-caixa"></section>
+    <section class="card" id="card-cisterna" aria-labelledby="t-cisterna"></section>
+  </main>
+
+  <div class="banner" id="banner" hidden></div>
+  <footer>Os dados são atualizados automaticamente. Não é preciso recarregar a página.</footer>
+</div>
+
+<script>
+/* ============================================================
+   CONFIGURAÇÃO — ajuste aqui
+   ============================================================ */
+const CONFIG = {
+  // URL do Realtime Database, sem barra no final. Exemplo:
+  // "https://meu-projeto-default-rtdb.firebaseio.com"
+  // Deixe vazio para ver o modo demonstração.
+  firebaseUrl: "https://smrw-81496-default-rtdb.firebaseio.com",
+
+  // Se as regras do banco exigirem login, cole aqui o segredo/token (opcional).
+  authToken: "",
+
+  intervaloSegundos: 5,     // de quanto em quanto tempo consultar o banco
+  semDadosAposSegundos: 120 // se houver "timestamp" e ele ficar mais velho que isso, avisa
+};
+
+/* Cada reservatório lê o nó indicado no Firebase.
+   distCheioCm  = distância do sensor até a água quando o reservatório está CHEIO
+   distVazioCm  = distância do sensor até o fundo (reservatório VAZIO)
+   capacidadeL  = capacidade total em litros (opcional, use 0 para esconder) */
+const RESERVATORIOS = [
+  { id: "caixa",    nome: "Caixa d'água", no: "reservatorios/caixa_dagua", tipo: "caixa",
+    distCheioCm: 3.45, distVazioCm: 8.20, capacidadeL: 0 },
+  { id: "cisterna", nome: "Cisterna",      no: "reservatorios/cisterna",    tipo: "cisterna",
+    distCheioCm: 3.45, distVazioCm: 9.42, capacidadeL: 0 }
+];
+
+/* Formato esperado no Firebase (por reservatório):
+   { "distancia_cm": 63.4, "timestamp": 1760000000 }
+   ou, se o ESP já calcular o nível:
+   { "percentual": 58 }
+*/
+
+/* ============================================================
+   INTERFACE
+   ============================================================ */
+const estado = {};
+const HIST_MAX = 30;
+
+function montarCard(r) {
+  const el = document.getElementById("card-" + r.id);
+  el.innerHTML = `
+    <div class="tank-box">
+      <div class="ticks" aria-hidden="true">
+        <span style="top:0%">100</span><span style="top:25%">75</span>
+        <span style="top:50%">50</span><span style="top:75%">25</span><span style="top:100%">0</span>
+      </div>
+      <div class="tank ${r.tipo}" role="img" aria-label="Nível do reservatório ${r.nome}">
+        <div class="water" id="w-${r.id}">
+          <svg class="wave" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 7 Q 25 0 50 7 T 100 7 T 150 7 T 200 7 V14 H0 Z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="info">
+      <h2 id="t-${r.id}">${r.nome}</h2>
+      <div class="pct" id="p-${r.id}">--<small>%</small></div>
+      <span class="status" id="s-${r.id}">Aguardando dados</span>
+      <p class="meta" id="m-${r.id}"></p>
+      <svg class="spark" id="sp-${r.id}" viewBox="0 0 220 44" preserveAspectRatio="none" aria-hidden="true"><polyline points=""/></svg>
+    </div>`;
+  estado[r.id] = { hist: [] };
+}
+
+function classificar(p) {
+  if (p >= 70) return ["ok", "Nível bom"];
+  if (p >= 30) return ["mid", "Nível médio"];
+  if (p >= 15) return ["low", "Nível baixo"];
+  return ["crit", "Nível crítico"];
+}
+
+function calcularPercentual(r, d) {
+  if (d == null) return null;
+  if (typeof d.percentual === "number") return Math.max(0, Math.min(100, d.percentual));
+  if (typeof d.distancia_cm === "number") {
+    const p = (r.distVazioCm - d.distancia_cm) / (r.distVazioCm - r.distCheioCm) * 100;
+    return Math.max(0, Math.min(100, p));
+  }
+  return null;
+}
+
+function atualizar(r, d) {
+  const p = calcularPercentual(r, d);
+  if (p === null) return;
+  const pr = Math.round(p);
+  const st = estado[r.id];
+  st.hist.push(pr);
+  if (st.hist.length > HIST_MAX) st.hist.shift();
+
+  document.getElementById("w-" + r.id).style.height = p + "%";
+  document.getElementById("p-" + r.id).innerHTML = pr + "<small>%</small>";
+  const [cls, txt] = classificar(p);
+  const s = document.getElementById("s-" + r.id);
+  s.className = "status " + cls;
+  s.textContent = txt;
+
+  const partes = [];
+  if (r.capacidadeL > 0) partes.push(`<b>${Math.round(r.capacidadeL * p / 100).toLocaleString("pt-BR")} L</b> de ${r.capacidadeL.toLocaleString("pt-BR")} L`);
+  if (typeof d.distancia_cm === "number") partes.push(`Sensor a ${d.distancia_cm.toFixed(1).replace(".", ",")} cm da água`);
+  const quando = d.timestamp ? new Date(d.timestamp * 1000) : new Date();
+  partes.push(`Atualizado às ${quando.toLocaleTimeString("pt-BR")}`);
+  document.getElementById("m-" + r.id).innerHTML = partes.join("<br>");
+
+  const pts = st.hist.map((v, i) => {
+    const x = st.hist.length === 1 ? 110 : i / (st.hist.length - 1) * 220;
+    return x.toFixed(1) + "," + (42 - v / 100 * 40).toFixed(1);
+  }).join(" ");
+  document.querySelector("#sp-" + r.id + " polyline").setAttribute("points", pts);
+}
+
+function conexao(tipo, texto) {
+  const c = document.getElementById("conn");
+  c.className = "conn " + tipo;
+  document.getElementById("connTxt").textContent = texto;
+}
+
+/* ============================================================
+   DADOS — Firebase Realtime Database (REST) ou demonstração
+   ============================================================ */
+async function buscar(r) {
+  const base = CONFIG.firebaseUrl.replace(/\/$/, "");
+  const auth = CONFIG.authToken ? "?auth=" + encodeURIComponent(CONFIG.authToken) : "";
+  const resp = await fetch(`${base}/${r.no}.json${auth}`, { cache: "no-store" });
+  if (!resp.ok) throw new Error("HTTP " + resp.status);
+  return resp.json();
+}
+
+async function ciclo() {
+  try {
+    const dados = await Promise.all(RESERVATORIOS.map(buscar));
+    let velho = false;
+    RESERVATORIOS.forEach((r, i) => {
+      const d = dados[i];
+      if (d && d.timestamp && (Date.now() / 1000 - d.timestamp) > CONFIG.semDadosAposSegundos) velho = true;
+      if (d) atualizar(r, d);
+    });
+    if (dados.every(d => d == null)) conexao("err", "Conectado, mas sem dados nos nós");
+    else if (velho) conexao("err", "Sem leituras recentes do ESP");
+    else conexao("on", "Online");
+  } catch (e) {
+    conexao("err", "Falha ao ler o Firebase");
+  }
+}
+
+const demo = { caixa: 72, cisterna: 48 };
+function cicloDemo() {
+  RESERVATORIOS.forEach(r => {
+    demo[r.id] = Math.max(5, Math.min(98, demo[r.id] + (Math.random() * 8 - 4.5)));
+    atualizar(r, { percentual: demo[r.id] });
+  });
+}
+
+/* ============================================================
+   INÍCIO
+   ============================================================ */
+RESERVATORIOS.forEach(montarCard);
+
+if (!CONFIG.firebaseUrl) {
+  conexao("demo", "Modo demonstração");
+  const b = document.getElementById("banner");
+  b.hidden = false;
+  b.textContent = "Os valores exibidos são simulados. Preencha firebaseUrl no início do script para ler os dados reais do ESP.";
+  cicloDemo();
+  setInterval(cicloDemo, 3000);
+} else {
+  ciclo();
+  setInterval(ciclo, CONFIG.intervaloSegundos * 1000);
+}
+</script>
+</body>
+</html>
